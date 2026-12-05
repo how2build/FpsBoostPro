@@ -1,0 +1,34 @@
+name: Build FpsBoostPro exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Self-contained + single file + native libs embedded (all set in the csproj):
+      # the exe carries the .NET runtime, so friends need nothing installed.
+      - name: Publish
+        run: dotnet publish FpsBoostPro.csproj -c Release -o dist
+
+      - name: Check output
+        shell: pwsh
+        run: |
+          Get-ChildItem dist | Format-Table Name, Length
+          $others = Get-ChildItem dist -File | Where-Object { $_.Name -ne 'FpsBoostPro.exe' -and $_.Extension -ne '.pdb' }
+          if ($others) { Write-Host "Extra files next to exe:"; $others | ForEach-Object { $_.Name } }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FpsBoostPro
+          path: dist/FpsBoostPro.exe
+          if-no-files-found: error
